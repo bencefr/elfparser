@@ -19,7 +19,7 @@ A TypeScript library for parsing ELF binaries and resolving DWARF line informati
 ## Install
 
 ```bash
-npm install
+npm install @bencefrenyo/elfparser
 ```
 
 The published package includes the generated WASM files, so installing it does not require Rust.
@@ -48,20 +48,20 @@ The build does the following:
 After building, the package entry point is:
 
 ```js
-const { ElfParser } = require("elfparser");
+const { ElfParser } = require("@bencefrenyo/elfparser");
 ```
 
 or in TypeScript:
 
 ```ts
-import { ElfParser } from "elfparser";
+import { ElfParser } from "@bencefrenyo/elfparser";
 ```
 
 ## Example
 
 ```ts
 import { readFileSync } from "node:fs";
-import { ElfParser } from "elfparser";
+import { ElfParser } from "@bencefrenyo/elfparser";
 
 const file = readFileSync("path/to/binary");
 const parser = new ElfParser(file);
