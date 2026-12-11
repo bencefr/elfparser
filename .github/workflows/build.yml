@@ -11,6 +11,7 @@ on:
             - "package.json"
             - "package-lock.json"
             - "tsconfig.json"
+            - ".github/workflows/build.yml"
     pull_request:
         paths:
             - "src/**"
@@ -21,6 +22,7 @@ on:
             - "package.json"
             - "package-lock.json"
             - "tsconfig.json"
+            - ".github/workflows/build.yml"
 
 permissions:
     contents: read
@@ -51,6 +53,11 @@ jobs:
               uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
               with:
                   workspaces: wasm-elf-parser -> target
+
+            - name: Install wasm-bindgen CLI
+              run: |
+                  version=$(cargo metadata --manifest-path wasm-elf-parser/Cargo.toml --locked --format-version 1 | jq -er '[.packages[] | select(.name == "wasm-bindgen") | .version] | if length == 1 then .[0] else error("expected one wasm-bindgen version") end')
+                  cargo install wasm-bindgen-cli --version "=$version" --locked
 
             - name: Install Node dependencies
               run: npm ci
