@@ -34,7 +34,9 @@ jobs:
                   workspaces: wasm-elf-parser -> target
 
             - name: Install wasm-bindgen CLI
-              run: cargo install wasm-bindgen-cli --locked
+              run: |
+                  version=$(cargo metadata --manifest-path wasm-elf-parser/Cargo.toml --locked --format-version 1 | jq -er '[.packages[] | select(.name == "wasm-bindgen") | .version] | if length == 1 then .[0] else error("expected one wasm-bindgen version") end')
+                  cargo install wasm-bindgen-cli --version "=$version" --locked
 
             - name: Install Node dependencies
               run: npm ci
