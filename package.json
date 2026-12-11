@@ -1,6 +1,6 @@
 {
     "name": "@bencefrenyo/elfparser",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Parse ELF binaries and resolve DWARF symbol locations.",
     "license": "Apache License 2.0",
     "author": "Bence Frenyo",

@@ -6,7 +6,7 @@ A TypeScript library for parsing ELF binaries and resolving DWARF line informati
 
 ## Features
 
-- Parse ELF headers, sections, and symbol tables
+- Parse ELF headers, sections, notes, and symbol tables
 - Resolve machine and type metadata from ELF headers
 - Map symbol addresses back to source file and line numbers using DWARF data
 - Expose a Node-friendly TypeScript API
@@ -67,8 +67,13 @@ const file = readFileSync("path/to/binary");
 const parser = new ElfParser(file);
 
 console.log(parser.header);
+console.log(parser.notes);
 console.log(parser.getSymbols());
 ```
+
+Each `ElfNote` includes its section index and name, note owner name, numeric
+type, and descriptor bytes. For example, a GNU build ID descriptor can be
+formatted as hexadecimal with `Buffer.from(note.descriptor).toString("hex")`.
 
 ## Unnamed symbols
 

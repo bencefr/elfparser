@@ -2,7 +2,8 @@ const { readFileSync } = require("node:fs");
 const { ElfParser } = require("../lib/index.js");
 
 describe("ElfParser", () => {
-    const realFile = readFileSync("tests/zephyr.elf");
+    const riscFile = readFileSync("tests/risc-zephyr.elf");
+    const armFile = readFileSync("tests/arm-zephyr.elf");
 
     test("rejects invalid ELF magic", () => {
         const buffer = new Uint8Array([0x00, 0x00, 0x00, 0x00]);
@@ -10,7 +11,7 @@ describe("ElfParser", () => {
     });
 
     test("parses the real Zephyr ELF fixture", () => {
-        const parser = new ElfParser(realFile);
+        const parser = new ElfParser(riscFile);
 
         expect(parser.header.magic).toBe("7f 45 4c 46");
         expect(parser.header.bitClass).toBe("ELF32");
@@ -22,8 +23,49 @@ describe("ElfParser", () => {
         );
     });
 
+    test("exposes note metadata and descriptor bytes from the ARM ELF", () => {
+        const parser = new ElfParser(armFile);
+        const noteSection = parser.sections.find(
+            (section) => section.name === ".note.gnu.build-id",
+        );
+        const note = parser.notes.find(
+            (entry) => entry.sectionName === ".note.gnu.build-id",
+        );
+
+        expect(noteSection).toBeDefined();
+        expect(noteSection.type).toBe("SHT_NOTE");
+        expect(note).toEqual({
+            sectionIndex: noteSection.index,
+            sectionName: ".note.gnu.build-id",
+            name: "GNU",
+            type: 3,
+            descriptor: Buffer.from(
+                "d9363bb78cfee606f5a19583bf7cbc10cf51ff1b",
+                "hex",
+            ),
+        });
+    });
+
+    test("rejects a truncated note payload", () => {
+        const parser = new ElfParser(armFile);
+        const noteSection = parser.sections.find(
+            (section) => section.name === ".note.gnu.build-id",
+        );
+        const corruptedFile = Buffer.from(armFile);
+        const view = new DataView(
+            corruptedFile.buffer,
+            corruptedFile.byteOffset,
+            corruptedFile.byteLength,
+        );
+        view.setUint32(Number(noteSection.offset) + 4, 0xffffffff, true);
+
+        expect(() => new ElfParser(corruptedFile)).toThrow(
+            'Truncated note data in ELF section ".note.gnu.build-id"',
+        );
+    });
+
     test("lists init-level functions between __init_EARLY_start and __init_end", () => {
-        const parser = new ElfParser(realFile);
+        const parser = new ElfParser(riscFile);
         const symbols = parser.getSymbols();
 
         const start = symbols.find(

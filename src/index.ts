@@ -39,6 +39,7 @@ export const SECTION_TYPES: Record<number, string> = {
     2: "SHT_SYMTAB",
     3: "SHT_STRTAB",
     4: "SHT_RELA",
+    7: "SHT_NOTE",
     8: "SHT_NOBITS",
     9: "SHT_REL",
     11: "SHT_DYNSYM",
@@ -79,6 +80,14 @@ export interface ElfSection {
     entSize: bigint;
 }
 
+export interface ElfNote {
+    sectionIndex: number;
+    sectionName: string;
+    name: string;
+    type: number;
+    descriptor: Uint8Array;
+}
+
 interface RawElfSymbol {
     index: number;
     name: string;
@@ -105,12 +114,18 @@ export class ElfParser {
 
     public header!: ElfHeader;
     public sections: ElfSection[] = [];
+    public notes: ElfNote[] = [];
     private sectionNamesSection!: ElfSection;
 
     constructor(private buffer: Uint8Array) {
-        this.view = new DataView(buffer.buffer);
+        this.view = new DataView(
+            buffer.buffer,
+            buffer.byteOffset,
+            buffer.byteLength,
+        );
         this.validateAndParseHeader();
         this.parseSections();
+        this.parseNotes();
     }
 
     private validateAndParseHeader() {
@@ -225,6 +240,90 @@ export class ElfParser {
                 this.sections[i]!.name = this.readNullTerminatedString(
                     strTabOffset + nameOffset,
                 );
+            }
+        }
+    }
+
+    private parseNotes() {
+        for (const section of this.sections) {
+            if (section.type !== "SHT_NOTE") {
+                continue;
+            }
+
+            const sectionOffset = Number(section.offset);
+            const sectionSize = Number(section.size);
+            const sectionEnd = sectionOffset + sectionSize;
+            if (
+                !Number.isSafeInteger(sectionOffset) ||
+                !Number.isSafeInteger(sectionSize) ||
+                !Number.isSafeInteger(sectionEnd) ||
+                sectionOffset < 0 ||
+                sectionSize < 0 ||
+                sectionEnd > this.buffer.byteLength
+            ) {
+                throw new Error(
+                    `Invalid bounds for ELF note section "${section.name}"`,
+                );
+            }
+
+            let offset = sectionOffset;
+            while (offset < sectionEnd) {
+                if (sectionEnd - offset < 12) {
+                    throw new Error(
+                        `Truncated note header in ELF section "${section.name}"`,
+                    );
+                }
+
+                const nameSize = this.view.getUint32(
+                    offset,
+                    this.isLittleEndian,
+                );
+                const descriptorSize = this.view.getUint32(
+                    offset + 4,
+                    this.isLittleEndian,
+                );
+                const type = this.view.getUint32(
+                    offset + 8,
+                    this.isLittleEndian,
+                );
+                const nameOffset = offset + 12;
+                const descriptorOffset =
+                    nameOffset + Math.ceil(nameSize / 4) * 4;
+                const descriptorEnd = descriptorOffset + descriptorSize;
+                const noteEnd =
+                    descriptorOffset + Math.ceil(descriptorSize / 4) * 4;
+
+                if (
+                    !Number.isSafeInteger(noteEnd) ||
+                    descriptorOffset > sectionEnd ||
+                    descriptorEnd > sectionEnd ||
+                    noteEnd > sectionEnd
+                ) {
+                    throw new Error(
+                        `Truncated note data in ELF section "${section.name}"`,
+                    );
+                }
+
+                let nameEnd = nameOffset + nameSize;
+                if (
+                    nameEnd > nameOffset &&
+                    this.buffer[nameEnd - 1] === 0
+                ) {
+                    nameEnd--;
+                }
+
+                this.notes.push({
+                    sectionIndex: section.index,
+                    sectionName: section.name,
+                    name: this.textDecoder.decode(
+                        this.buffer.subarray(nameOffset, nameEnd),
+                    ),
+                    type,
+                    descriptor: Uint8Array.from(
+                        this.buffer.subarray(descriptorOffset, descriptorEnd),
+                    ),
+                });
+                offset = noteEnd;
             }
         }
     }
@@ -360,11 +459,7 @@ export class ElfParser {
         while (end < this.buffer.byteLength && this.view.getUint8(end) !== 0) {
             end++;
         }
-        const stringBytes = new Uint8Array(
-            this.buffer.buffer,
-            offset,
-            end - offset,
-        );
+        const stringBytes = this.buffer.subarray(offset, end);
         return this.textDecoder.decode(stringBytes);
     }
 }
