@@ -30,7 +30,7 @@ jobs:
               run: |
                   mkdir package
                   gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.tgz" --dir package --clobber
-                  package_file=$(find package -maxdepth 1 -type f -name "*.tgz" -print -quit)
+                  package_file=$(find ./package -maxdepth 1 -type f -name "*.tgz" -print -quit)
                   test -n "$package_file"
                   echo "PACKAGE_FILE=$package_file" >> "$GITHUB_ENV"
 
